@@ -371,13 +371,27 @@
 
 ;;; ---------- SW 截面生成 2D 轴测图 ----------
 
-(defun cw:get-section-pts (ename / ed xs ys)
-  (setq ed (entget ename) xs nil ys nil)
+(defun cw:get-section-pts (ename / ed pts xs ys)
+  (setq ed (entget ename) pts nil xs nil ys nil)
+  ;; 轻量多段线：entget 的组码 10 直接是 (10 x y)
   (foreach p ed
-    (cond ((= 10 (car p)) (setq xs (cons (cdr p) xs)))
-          ((= 20 (car p)) (setq ys (cons (cdr p) ys))))
+    (if (and (= 10 (car p)) (listp (cdr p)))
+      (setq pts (cons (list (cadr p) (caddr p)) pts))
+    )
   )
-  (mapcar 'list (reverse xs) (reverse ys))
+  ;; 旧式多段线：组码 10/20 分开为点对
+  (if (null pts)
+    (progn
+      (foreach p ed
+        (cond ((and (= 10 (car p)) (numberp (cdr p)))
+               (setq xs (cons (cdr p) xs)))
+              ((and (= 20 (car p)) (numberp (cdr p)))
+               (setq ys (cons (cdr p) ys))))
+      )
+      (setq pts (mapcar 'list (reverse xs) (reverse ys)))
+    )
+  )
+  (reverse pts)
 )
 
 (defun cw:iso-from-section (ss len place / cos30 sin30 n i en pts base pf pb u v x y k made oldlay oldsnap)
